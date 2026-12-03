@@ -165,6 +165,7 @@ struct HelpView: View {
         ("⌘I", "Invert colours"),
         ("⌘⌫", "Clear the picture to the background colour"),
         ("⌘+ / ⌘−", "Zoom in · out (⌘1 actual size, ⌘0 fit in window)"),
+        ("⌘ + scroll", "Zoom around the pointer; ⌥ + scroll and a trackpad pinch do the same"),
         ("X", "Swap the foreground and background colours"),
         ("Arrows", "Nudge a floating selection one pixel; ⇧ nudges ten"),
         ("⌥-drag", "Duplicate a selection instead of moving it"),
@@ -229,7 +230,7 @@ struct HelpView: View {
                """),
         Recipe(title: "Work precisely",
                body: """
-               ⌘+ zooms; the pixel grid appears from 800% and can be turned off in View. The \
+               ⌘+ or ⌘-scroll zooms; the pixel grid appears from 800% and can be turned off in View. The \
                status bar shows the cursor position, the canvas size and the colour under the \
                pointer. ⌘R resizes the canvas or scales the picture into it.
                """),

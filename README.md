@@ -119,6 +119,7 @@ Outline uses the dragging button's colour; the fill uses the other one.
 | ⌘R | Canvas Size… |
 | ⌘0 / ⌘1 | Fit in window / actual size |
 | ⌘+ / ⌘− | Zoom in / out (or pinch on a trackpad) |
+| ⌘ + scroll | Zoom in / out around the pointer (⌥ + scroll works too) |
 | ⌘⇧K | Crop to selection |
 | ⌫ | Clear the selection to the background colour |
 | ⌥ + drag | Duplicate a selection instead of moving it |
@@ -229,7 +230,11 @@ every pixel that matches it changes at once.
 ## Zoom and the pixel grid
 
 Zoom runs 25% – 3200%, by ⌘+/⌘−, the menu in the status bar, pinch on a trackpad, or ⌘0
-to fit the window. From **800%** a faint pixel grid appears — toggle it in the sidebar or
+to fit the window. Hold **⌘** (or **⌥**) and scroll to zoom around the pointer: the pixel
+under it stays put. A mouse wheel moves one preset per notch; a trackpad or Magic Mouse
+zooms smoothly. Scroll away from you to zoom in, whichever way *Natural scrolling* is set.
+**⌃ + scroll** zooms too, unless macOS has it for its own screen zoom (System Settings ▸
+Accessibility ▸ Zoom). From **800%** a faint pixel grid appears — toggle it in the sidebar or
 under View. The status bar shows the pointer's pixel coordinate (top-left origin, like every
 other image tool), the canvas size, and the selection size while you drag one.
 

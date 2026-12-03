@@ -421,10 +421,10 @@ final class Editor: ObservableObject {
 
     // MARK: - View
 
-    static let zoomSteps: [CGFloat] = [0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32]
+    static let zoomSteps = ZoomRule.steps
 
-    func zoomIn() { zoom = Editor.zoomSteps.first { $0 > zoom + 0.001 } ?? zoom }
-    func zoomOut() { zoom = Editor.zoomSteps.last { $0 < zoom - 0.001 } ?? zoom }
+    func zoomIn() { zoom = ZoomRule.stepped(from: zoom, direction: 1) }
+    func zoomOut() { zoom = ZoomRule.stepped(from: zoom, direction: -1) }
     func actualSize() { zoom = 1 }
     func zoomToFit() { canvas?.zoomToFit() }
 

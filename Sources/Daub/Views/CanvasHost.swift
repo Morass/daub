@@ -81,6 +81,21 @@ final class CloseGuard: NSObject, NSWindowDelegate {
     override func forwardingTarget(for selector: Selector!) -> Any? { next }
 }
 
+/// Routes zoom gestures to the canvas from anywhere in the viewport, the grey margin
+/// included; every other scroll pans as usual.
+final class CanvasScrollView: NSScrollView {
+    private var canvas: CanvasView? { (documentView as? CanvasContainerView)?.canvasView }
+
+    override func scrollWheel(with event: NSEvent) {
+        if canvas?.zoomScroll(event, at: event.locationInWindow) == true { return }
+        super.scrollWheel(with: event)
+    }
+
+    override func magnify(with event: NSEvent) {
+        if let canvas { canvas.pinch(event) } else { super.magnify(with: event) }
+    }
+}
+
 struct CanvasHost: NSViewRepresentable {
     @ObservedObject var editor: Editor
 
@@ -88,7 +103,7 @@ struct CanvasHost: NSViewRepresentable {
         let canvas = CanvasView(editor: editor)
         let container = CanvasContainerView(canvasView: canvas)
 
-        let scroll = NSScrollView()
+        let scroll = CanvasScrollView()
         scroll.documentView = container
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true

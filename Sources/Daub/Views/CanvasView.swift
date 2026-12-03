@@ -1071,9 +1071,54 @@ final class CanvasView: NSView {
                                        owner: self))
     }
 
-    override func magnify(with event: NSEvent) {
-        let next = editor.zoom * (1 + event.magnification)
-        editor.zoom = max(0.25, min(32, next))
+    // MARK: - Zooming around the pointer
+
+    /// Scroll with ⌘, ⌥ or ⌃ held zooms instead of panning: ⌘ is the Mac spelling of
+    /// the Ctrl+wheel other editors use, ⌥ is what Photoshop users reach for, and ⌃
+    /// reaches us only when macOS's own screen zoom is not bound to it. Returns false
+    /// for a scroll that should pan as usual.
+    @discardableResult
+    func zoomScroll(_ event: NSEvent, at windowPoint: CGPoint) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard !flags.isDisjoint(with: [.command, .option, .control]) else { return false }
+        // Momentum after the fingers lift would keep zooming after the user stopped.
+        guard event.momentumPhase.isEmpty else { return true }
+        // Away from you zooms in, whatever the "natural scrolling" setting says.
+        var delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.scrollingDeltaX
+        if event.isDirectionInvertedFromDevice { delta = -delta }
+        let next: CGFloat
+        if event.hasPreciseScrollingDeltas {
+            next = ZoomRule.scaled(from: zoom, by: ZoomRule.factor(forPreciseDelta: delta))
+        } else {
+            next = ZoomRule.stepped(from: zoom, direction: ZoomRule.notches(forLineDelta: delta))
+        }
+        setZoom(next, keeping: windowPoint)
+        return true
+    }
+
+    func pinch(_ event: NSEvent) {
+        setZoom(ZoomRule.scaled(from: zoom, by: 1 + event.magnification),
+                keeping: event.locationInWindow)
+    }
+
+    /// Change the zoom so the canvas pixel under `windowPoint` stays under it.
+    func setZoom(_ next: CGFloat, keeping windowPoint: CGPoint) {
+        guard next != zoom else { return }
+        let local = convert(windowPoint, from: nil)
+        let anchor = CGPoint(x: local.x / zoom, y: local.y / zoom)
+        guard let clip = enclosingScrollView?.contentView else {
+            editor.zoom = next
+            return
+        }
+        let inClip = clip.convert(windowPoint, from: nil)
+        let pointer = CGPoint(x: inClip.x - clip.bounds.minX, y: inClip.y - clip.bounds.minY)
+        editor.zoom = next
+        applyZoom()
+        let origin = ZoomRule.scrollOrigin(anchor: anchor, zoom: zoom, canvasOrigin: frame.origin,
+                                           pointerInViewport: pointer)
+        let target = clip.constrainBoundsRect(CGRect(origin: origin, size: clip.bounds.size))
+        clip.scroll(to: target.origin)
+        enclosingScrollView?.reflectScrolledClipView(clip)
     }
 }
 

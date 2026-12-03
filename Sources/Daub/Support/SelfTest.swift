@@ -359,6 +359,7 @@ enum SelfTest {
         }
 
         checkText(editor, canvas)
+        checkScrollZoom(editor, canvas)
 
         FileHandle.standardError.write(Data("selftest: \(failures == 0 ? "all checks passed" : "\(failures) failed")\n".utf8))
         exit(failures == 0 ? 0 : 1)
@@ -707,6 +708,89 @@ enum SelfTest {
             editor.zoom = 1
             editor.primary = .black
         }
+    }
+
+
+    // MARK: - Zooming with the scroll wheel
+
+    private static func scroll(_ canvas: CanvasView, lines: Int32 = 0, points: Int32 = 0,
+                               flags: CGEventFlags) -> NSEvent? {
+        let units: CGScrollEventUnit = points != 0 ? .pixel : .line
+        guard let cg = CGEvent(scrollWheelEvent2Source: nil, units: units, wheelCount: 1,
+                               wheel1: points != 0 ? points : lines, wheel2: 0, wheel3: 0)
+        else { return nil }
+        cg.flags = flags
+        return NSEvent(cgEvent: cg)
+    }
+
+    /// Window point of a canvas pixel, and the canvas pixel under a window point.
+    private static func windowPoint(_ canvas: CanvasView, _ p: CGPoint) -> CGPoint {
+        canvas.convert(CGPoint(x: p.x * canvas.zoom, y: p.y * canvas.zoom), to: nil)
+    }
+
+    private static func pixelUnder(_ canvas: CanvasView, _ w: CGPoint) -> CGPoint {
+        let v = canvas.convert(w, from: nil)
+        return CGPoint(x: v.x / canvas.zoom, y: v.y / canvas.zoom)
+    }
+
+    private static func checkScrollZoom(_ editor: Editor, _ canvas: CanvasView) {
+        reset(editor, width: 1600, height: 1200)
+        editor.zoom = 1
+        canvas.applyZoom()
+        guard let clip = canvas.enclosingScrollView?.contentView else {
+            check(false, "the canvas sits in a scroll view", "no clip view")
+            return
+        }
+        let anchor = CGPoint(x: 700, y: 500)
+        canvas.scrollToVisible(CGRect(x: anchor.x - 100, y: anchor.y - 100, width: 200, height: 200))
+        let w = windowPoint(canvas, anchor)
+
+        guard let plain = scroll(canvas, lines: 3, flags: []) else { return }
+        check(!canvas.zoomScroll(plain, at: w) && editor.zoom == 1,
+              "a scroll with no modifier pans and leaves the zoom alone", "zoom \(editor.zoom)")
+
+        guard let wheel = scroll(canvas, lines: 3, flags: .maskCommand) else { return }
+        let inward: CGFloat = wheel.isDirectionInvertedFromDevice ? -1 : 1
+        canvas.zoomScroll(wheel, at: w)
+        let expected: CGFloat = inward * wheel.scrollingDeltaY > 0 ? 2 : 0.5
+        check(editor.zoom == expected, "one ⌘-wheel notch moves exactly one zoom preset",
+              "zoom \(editor.zoom), expected \(expected)")
+        let drift = pixelUnder(canvas, w)
+        check(abs(drift.x - anchor.x) < 1 && abs(drift.y - anchor.y) < 1,
+              "the pixel under the pointer stays under it as the wheel zooms",
+              "now \(drift), was \(anchor), scroll \(clip.bounds.origin)")
+
+        editor.zoom = 2
+        canvas.applyZoom()
+        canvas.scrollToVisible(CGRect(x: anchor.x * 2 - 100, y: anchor.y * 2 - 100, width: 200, height: 200))
+        let w2 = windowPoint(canvas, anchor)
+        for flag in [CGEventFlags.maskAlternate, .maskControl] {
+            let before = editor.zoom
+            guard let e = scroll(canvas, lines: -3, flags: flag) else { return }
+            check(canvas.zoomScroll(e, at: w2) && editor.zoom != before,
+                  "⌥ and ⌃ with the wheel zoom too (\(flag == .maskAlternate ? "⌥" : "⌃"))",
+                  "zoom stayed \(editor.zoom)")
+        }
+
+        editor.zoom = 1
+        canvas.applyZoom()
+        guard let smooth = scroll(canvas, points: 20, flags: .maskCommand) else { return }
+        canvas.zoomScroll(smooth, at: windowPoint(canvas, anchor))
+        check(smooth.hasPreciseScrollingDeltas && editor.zoom != 1
+              && !ZoomRule.steps.contains(editor.zoom),
+              "a trackpad scroll with ⌘ zooms smoothly, between the presets",
+              "precise \(smooth.hasPreciseScrollingDeltas), zoom \(editor.zoom)")
+
+        // A picture fitted below 25% is not yanked up to 25% by a small zoom-out.
+        editor.zoom = 0.08
+        canvas.applyZoom()
+        canvas.setZoom(ZoomRule.scaled(from: editor.zoom, by: 0.95),
+                       keeping: windowPoint(canvas, anchor))
+        check(editor.zoom <= 0.08, "zooming out from a deep fit never jumps in",
+              "zoom \(editor.zoom)")
+
+        editor.zoom = 1
+        canvas.applyZoom()
     }
 
     // MARK: - Helpers
