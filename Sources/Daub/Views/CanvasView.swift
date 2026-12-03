@@ -62,6 +62,7 @@ final class CanvasView: NSView {
     private var cloneSnapshot: CGImage?
 
     var currentSelection: CGRect? { floating?.rect ?? selection }
+    private var zoomMomentum = false
 
     // MARK: Init
 
@@ -983,12 +984,9 @@ final class CanvasView: NSView {
     /// is left at whatever zoom it was, never magnified.
     func zoomToFitIfTooLarge() {
         guard let clip = enclosingScrollView?.contentView.bounds.size, clip.width > 40 else { return }
-        let margin: CGFloat = 40
-        let fit = min((clip.width - margin) / doc.size.width, (clip.height - margin) / doc.size.height)
-        guard fit < 1 else { return }
-        // Round *down*: rounding to the nearest percent can land above the fit and leave a
-        // sliver of the picture outside the window, which is exactly what this avoids.
-        editor.zoom = max(0.01, (fit * 100).rounded(.down) / 100)
+        // Rounded *down*: rounding to the nearest percent can land above the fit and leave
+        // a sliver of the picture outside the window, which is exactly what this avoids.
+        if fitZoom < 1 { editor.zoom = fitZoom }
     }
 
     func zoomToFit() {
@@ -1079,16 +1077,29 @@ final class CanvasView: NSView {
     /// for a scroll that should pan as usual.
     @discardableResult
     func zoomScroll(_ event: NSEvent, at windowPoint: CGPoint) -> Bool {
+        // A flick that started as a zoom keeps its momentum to itself, even after the
+        // modifier is let go: otherwise the coasting tail would suddenly pan the picture.
+        if !event.momentumPhase.isEmpty {
+            let swallow = zoomMomentum
+            if !event.momentumPhase.isDisjoint(with: [.ended, .cancelled]) { zoomMomentum = false }
+            return swallow
+        }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard !flags.isDisjoint(with: [.command, .option, .control]) else { return false }
-        // Momentum after the fingers lift would keep zooming after the user stopped.
-        guard event.momentumPhase.isEmpty else { return true }
+        guard !flags.isDisjoint(with: [.command, .option, .control]) else {
+            if event.phase.contains(.began) { zoomMomentum = false }
+            return false
+        }
+        if event.hasPreciseScrollingDeltas { zoomMomentum = true }
+        // Mid-drag the stroke, shape or selection is in canvas pixels while the mouse is in
+        // screen points; zooming under it would join the last point to a different pixel.
+        guard isIdle else { return true }
         // Away from you zooms in, whatever the "natural scrolling" setting says.
         var delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.scrollingDeltaX
         if event.isDirectionInvertedFromDevice { delta = -delta }
         let next: CGFloat
         if event.hasPreciseScrollingDeltas {
-            next = ZoomRule.scaled(from: zoom, by: ZoomRule.factor(forPreciseDelta: delta))
+            next = ZoomRule.scaled(from: zoom, by: ZoomRule.factor(forPreciseDelta: delta),
+                                   floor: fitZoom)
         } else {
             next = ZoomRule.stepped(from: zoom, direction: ZoomRule.notches(forLineDelta: delta))
         }
@@ -1097,8 +1108,24 @@ final class CanvasView: NSView {
     }
 
     func pinch(_ event: NSEvent) {
-        setZoom(ZoomRule.scaled(from: zoom, by: 1 + event.magnification),
+        guard isIdle else { return }
+        setZoom(ZoomRule.scaled(from: zoom, by: 1 + event.magnification, floor: fitZoom),
                 keeping: event.locationInWindow)
+    }
+
+    /// No tool drag in progress and no mouse button held (the text box tracks its own drags).
+    private var isIdle: Bool {
+        guard case .none = drag else { return false }
+        return NSEvent.pressedMouseButtons == 0
+    }
+
+    /// The zoom at which the whole picture fits the window, rounded down.
+    private var fitZoom: CGFloat {
+        guard let clip = enclosingScrollView?.contentView.bounds.size, clip.width > 40
+        else { return ZoomRule.minimum }
+        let margin: CGFloat = 40
+        let fit = min((clip.width - margin) / doc.size.width, (clip.height - margin) / doc.size.height)
+        return max(0.01, (fit * 100).rounded(.down) / 100)
     }
 
     /// Change the zoom so the canvas pixel under `windowPoint` stays under it.

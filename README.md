@@ -230,8 +230,9 @@ every pixel that matches it changes at once.
 ## Zoom and the pixel grid
 
 Zoom runs 25% – 3200%, by ⌘+/⌘−, the menu in the status bar, pinch on a trackpad, or ⌘0
-to fit the window. Hold **⌘** (or **⌥**) and scroll to zoom around the pointer: the pixel
-under it stays put. A mouse wheel moves one preset per notch; a trackpad or Magic Mouse
+to fit the window. Hold **⌘** (or **⌥**) and scroll to zoom around the pointer: once the
+picture is bigger than the window, the pixel under the pointer stays put (a smaller picture
+stays centred). A mouse wheel moves one preset per notch; a trackpad or Magic Mouse
 zooms smoothly. Scroll away from you to zoom in, whichever way *Natural scrolling* is set.
 **⌃ + scroll** zooms too, unless macOS has it for its own screen zoom (System Settings ▸
 Accessibility ▸ Zoom). From **800%** a faint pixel grid appears — toggle it in the sidebar or

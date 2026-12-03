@@ -20,6 +20,16 @@ final class ZoomRuleTests: XCTestCase {
         XCTAssertEqual(ZoomRule.scaled(from: 0.08, by: 1.1), 0.08 * 1.1, accuracy: 1e-9)
     }
 
+    func testZoomingInFromADeepFitCanZoomBackOutToTheFit() {
+        let fit: CGFloat = 0.08
+        let inward = ZoomRule.scaled(from: fit, by: 2, floor: fit)
+        XCTAssertEqual(inward, 0.16, accuracy: 1e-9)
+        XCTAssertEqual(ZoomRule.scaled(from: inward, by: 0.5, floor: fit), 0.08, accuracy: 1e-9)
+        XCTAssertEqual(ZoomRule.scaled(from: inward, by: 0.1, floor: fit), 0.08, accuracy: 1e-9)
+        XCTAssertEqual(ZoomRule.scaled(from: 1, by: 0.01, floor: 0.6), 0.25)
+        XCTAssertEqual(ZoomRule.scaled(from: 1, by: 0.01, floor: 0), 0.01)
+    }
+
     func testContinuousZoomIsClampedAndIgnoresNonsense() {
         XCTAssertEqual(ZoomRule.scaled(from: 30, by: 4), 32)
         XCTAssertEqual(ZoomRule.scaled(from: 0.3, by: 0.1), 0.25)

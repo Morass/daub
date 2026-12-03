@@ -17,13 +17,15 @@ public enum ZoomRule {
         return zoom
     }
 
-    /// Continuous zoom by `factor` for trackpad scrolls and pinches. The floor is the
-    /// lower of 25% and where the user already is: a big screenshot fitted at 8% must
-    /// not jump to 25% on the first nudge.
-    public static func scaled(from zoom: CGFloat, by factor: CGFloat) -> CGFloat {
+    /// Continuous zoom by `factor` for trackpad scrolls and pinches, never below `floor`
+    /// or 25%, whichever is lower. The caller passes the zoom that fits the picture in
+    /// the window, so a big screenshot fitted at 8% can be zoomed in and back out to 8%
+    /// without the first nudge yanking it up to 25%.
+    public static func scaled(from zoom: CGFloat, by factor: CGFloat,
+                              floor: CGFloat = minimum) -> CGFloat {
         guard factor.isFinite, factor > 0, zoom.isFinite, zoom > 0 else { return zoom }
-        let floor = min(minimum, zoom)
-        return max(floor, min(maximum, zoom * factor))
+        let lowest = min(minimum, floor.isFinite ? max(0.01, floor) : minimum, zoom)
+        return max(lowest, min(maximum, zoom * factor))
     }
 
     /// The scale factor for one precise (trackpad / Magic Mouse) scroll event. One
